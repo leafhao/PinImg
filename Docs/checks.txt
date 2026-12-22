@@ -1,0 +1,61 @@
+PASS: image cap
+PASS: secondary screen mapping
+PASS: first frame
+PASS: stationary
+PASS: scroll 17, observed appended(17)
+PASS: scroll 68, observed appended(68)
+PASS: scroll 124, observed appended(124)
+PASS: scroll 201, observed appended(201)
+PASS: scroll 93, observed appended(93)
+PASS: scroll 300, observed appended(300)
+PASS: scroll 1, observed appended(1)
+PASS: scroll 233, observed appended(233)
+PASS: scroll 27, observed appended(27)
+PASS: reverse rejected
+PASS: small overlap rejected
+PASS: pixel-perfect merged result
+PASS: ambiguous pattern rejected
+PASS: unmarked PNG is reused
+PASS: render annotations at full resolution
+PASS: floating panel visible
+PASS: single annotation toolbar
+PASS: collapse
+PASS: restore size
+PASS: click-through
+PASS: hide all
+PASS: show all
+PASS: no retained pin after close
+baseline 27.2 MiB · peak 31.0
+5 panels 1 64.7 MiB · peak 100.5
+after close 1 30.2 MiB · peak 100.5
+windows 1
+5 panels 2 65.2 MiB · peak 101.1
+after close 2 30.6 MiB · peak 101.1
+windows 1
+5 panels 3 65.7 MiB · peak 101.6
+after close 3 31.2 MiB · peak 101.6
+windows 1
+5 panels 4 61.2 MiB · peak 102.0
+after close 4 26.6 MiB · peak 102.0
+windows 1
+5 panels 5 61.3 MiB · peak 102.0
+after close 5 26.8 MiB · peak 102.0
+windows 1
+5 panels 6 61.2 MiB · peak 102.0
+after close 6 26.7 MiB · peak 102.0
+windows 1
+5 panels 7 61.4 MiB · peak 102.0
+after close 7 26.8 MiB · peak 102.0
+windows 1
+5 panels 8 61.4 MiB · peak 102.0
+after close 8 26.8 MiB · peak 102.0
+windows 1
+5 panels 9 61.4 MiB · peak 102.0
+after close 9 26.9 MiB · peak 102.0
+windows 1
+5 panels 10 61.5 MiB · peak 102.0
+after close 10 26.9 MiB · peak 102.0
+windows 1
+Shortcut conflicts: []
+All checks passed
+[{'text': 'Pinlmg 2026', 'box': [[0.13472705547426808, 0.5552986386005407], [0.609403507129566, 0.2098351268025188]]}, {'text': '截图与贴图测试', 'box': [[0.13513513591363102, 0.25974026022021457], [0.7229729729729729, 0.22077922077922074]]}]

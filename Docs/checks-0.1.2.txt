@@ -1,0 +1,96 @@
+Available: ["手札体", "翩翩体", "青梅硬笔", "方正静蕾", "霞鹜文楷", "凌慧体", "楷体", "苹方", "系统字体"]
+PASS: redraw preserves sketch geometry
+PASS: switch to geometric marks
+PASS: font layout 手札体
+PASS: font layout 翩翩体
+PASS: font layout 青梅硬笔
+PASS: font layout 方正静蕾
+PASS: font layout 霞鹜文楷
+PASS: font layout 凌慧体
+PASS: font layout 楷体
+PASS: font layout 苹方
+PASS: font layout 系统字体
+PASS: image cap
+PASS: secondary screen mapping
+PASS: first frame
+PASS: stationary
+PASS: scroll 17, observed appended(17)
+PASS: scroll 68, observed appended(68)
+PASS: scroll 124, observed appended(124)
+PASS: scroll 201, observed appended(201)
+PASS: scroll 93, observed appended(93)
+PASS: scroll 300, observed appended(300)
+PASS: scroll 1, observed appended(1)
+PASS: scroll 233, observed appended(233)
+PASS: scroll 27, observed appended(27)
+PASS: reverse rejected
+PASS: small overlap rejected
+PASS: pixel-perfect merged result
+PASS: ambiguous pattern rejected
+PASS: unmarked PNG is reused
+PASS: render annotations at full resolution
+PASS: floating panel visible
+PASS: below pin and inside screen
+PASS: below pin and inside screen
+PASS: below pin and inside screen
+PASS: dock fallback above pin
+PASS: full-height pin bottom inset
+PASS: below pin and inside screen
+PASS: below pin and inside screen
+PASS: below pin and inside screen
+PASS: dock fallback above pin
+PASS: full-height pin bottom inset
+PASS: toolbar controls visible
+PASS: single annotation toolbar
+PASS: toolbar controls visible
+PASS: toolbar controls visible
+PASS: editor accepts input
+PASS: multiline Chinese input
+PASS: text included in PNG
+PASS: existing label hit test
+PASS: switch font during input
+PASS: switch style without interrupting input
+PASS: style-only change exported
+PASS: undo restores styled PNG
+PASS: revise same label
+PASS: cancel preserves label
+PASS: collapse
+PASS: restore size
+PASS: click-through
+PASS: hide all
+PASS: show all
+PASS: no retained pin after close
+baseline 45.6 MiB · peak 53.1
+5 panels 1 82.8 MiB · peak 118.5
+after close 1 48.3 MiB · peak 118.5
+windows 2
+5 panels 2 81.0 MiB · peak 119.4
+after close 2 46.5 MiB · peak 119.4
+windows 2
+5 panels 3 79.8 MiB · peak 119.4
+after close 3 45.3 MiB · peak 119.4
+windows 2
+5 panels 4 80.3 MiB · peak 119.4
+after close 4 45.7 MiB · peak 119.4
+windows 2
+5 panels 5 80.9 MiB · peak 119.4
+after close 5 46.4 MiB · peak 119.4
+windows 2
+5 panels 6 80.9 MiB · peak 119.4
+after close 6 46.4 MiB · peak 119.4
+windows 2
+5 panels 7 80.9 MiB · peak 119.4
+after close 7 46.4 MiB · peak 119.4
+windows 2
+5 panels 8 81.0 MiB · peak 119.4
+after close 8 46.4 MiB · peak 119.4
+windows 2
+5 panels 9 81.0 MiB · peak 119.4
+after close 9 46.4 MiB · peak 119.4
+windows 2
+5 panels 10 81.0 MiB · peak 119.4
+after close 10 46.5 MiB · peak 119.4
+windows 2
+Shortcut conflicts: []
+All checks passed
+[{'text': 'Pinlmg 2026', 'box': [[0.13472705547426808, 0.5552986386005407], [0.609403507129566, 0.2098351268025188]]}, {'text': '截图与贴图测试', 'box': [[0.13513513591363102, 0.25974026022021457], [0.7229729729729729, 0.22077922077922074]]}]
