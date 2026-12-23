@@ -47,6 +47,39 @@ struct Ink {
   static let strokes: [CGFloat] = [1.8, 3.3, 6]
 }
 
+// Only explicit palette choices update these defaults. Existing marks retain
+// their own style, including while a label is temporarily open for editing.
+enum AnnotationPreferences {
+  private static let defaults = UserDefaults.standard
+
+  private static func index(_ key: String, in indices: Range<Int>, fallback: Int) -> Int {
+    guard let value = defaults.object(forKey: key) as? Int, indices.contains(value)
+    else { return fallback }
+    return value
+  }
+
+  static var color: Int {
+    get { index("annotation.color", in: Ink.palette.indices, fallback: 0) }
+    set { defaults.set(newValue, forKey: "annotation.color") }
+  }
+  static var stroke: Int {
+    get { index("annotation.stroke", in: Ink.strokes.indices, fallback: 1) }
+    set { defaults.set(newValue, forKey: "annotation.stroke") }
+  }
+  static var textSize: Int {
+    get { index("annotation.textSize", in: Ink.typeScales.indices, fallback: 1) }
+    set { defaults.set(newValue, forKey: "annotation.textSize") }
+  }
+  static var font: CaptionFont {
+    get { CaptionFont.resolve(defaults.string(forKey: "annotation.font")) }
+    set { defaults.set(newValue.name, forKey: "annotation.font") }
+  }
+  static var sketch: Bool {
+    get { defaults.object(forKey: "annotation.sketch") as? Bool ?? true }
+    set { defaults.set(newValue, forKey: "annotation.sketch") }
+  }
+}
+
 // Keep this view opaque so the controls remain legible over arbitrary images.
 // A single floating window owns both rows; it doesn't need a blur surface.
 final class PaletteView: NSView {

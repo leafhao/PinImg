@@ -53,9 +53,14 @@ func footprint(_ label: String) {
   }
 }
 @MainActor func runTests() {
+  if CommandLine.arguments.contains("--read-annotation-preferences") {
+    checkSavedPreferences()
+    return
+  }
   let app = NSApplication.shared
   checkStyles()
   app.setActivationPolicy(.accessory)
+  autoreleasepool { checkAnnotationPreferences() }
   let text = "PinImg 2026\n截图与贴图测试"
   let input = textImage(text)!
   try! png(input)!.write(to: URL(fileURLWithPath: ".build/OCR-input.png"))
@@ -162,7 +167,7 @@ func footprint(_ label: String) {
     let chosen = CaptionFont.available[item.tag]
     p.selectFont(item)
     check(revised.font?.fontName == chosen.font(size: 20).fontName
-      && CaptionFont.preference.name == chosen.name, "switch font during input")
+      && AnnotationPreferences.font.name == chosen.name, "switch font during input")
     item.tag = originalMark.sketch ? 1 : 0
     p.selectStyle(item)
     check(revised.draft.sketch != originalMark.sketch && p.panel.firstResponder === revised,

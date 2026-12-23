@@ -19,14 +19,6 @@ struct CaptionFont {
   static func resolve(_ name: String?) -> CaptionFont {
     available.first { $0.name == name } ?? available.first ?? system
   }
-  static var preference: CaptionFont {
-    get { resolve(UserDefaults.standard.string(forKey: "annotation.font")) }
-    set { UserDefaults.standard.set(newValue.name, forKey: "annotation.font") }
-  }
-  static var sketch: Bool {
-    get { UserDefaults.standard.object(forKey: "annotation.sketch") as? Bool ?? true }
-    set { UserDefaults.standard.set(newValue, forKey: "annotation.sketch") }
-  }
   func font(size: CGFloat) -> NSFont {
     if name != "system", let font = NSFont(name: name, size: size) { return font }
     return NSFont.systemFont(ofSize: size, weight: .semibold)

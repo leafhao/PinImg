@@ -20,8 +20,6 @@ final class Pin: NSView {
   private var editor: LabelEditor?
   // Interleave text revisions with normal append-only drawing operations.
   private var edits: [(depth: Int, index: Int, old: Mark)] = []
-  private var colorID = 0
-  private var thickness: CGFloat = 3.3
   private var drawing = false
   private var dragStart: CGPoint?
   private var dragFrame: CGRect = .zero
@@ -191,8 +189,17 @@ final class Pin: NSView {
     let scale = Int((panel.frame.width / natural.width * 100).rounded())
     status.stringValue = busy ? "识别中…" : !lines.isEmpty ? "选文字" : "\(scale)%"
   }
-  private var currentFont: CaptionFont { editor?.draft.captionFont ?? CaptionFont.preference }
-  private var currentSketch: Bool { editor?.draft.sketch ?? CaptionFont.sketch }
+  private var currentColor: NSColor {
+    editor?.draft.color ?? Ink.palette[AnnotationPreferences.color].color
+  }
+  private var currentTextSize: Int {
+    if let draft = editor?.draft, let size = Ink.typeScales.firstIndex(of: draft.typeScale) {
+      return size
+    }
+    return AnnotationPreferences.textSize
+  }
+  private var currentFont: CaptionFont { editor?.draft.captionFont ?? AnnotationPreferences.font }
+  private var currentSketch: Bool { editor?.draft.sketch ?? AnnotationPreferences.sketch }
   private func fontMenu() {
     let menu = NSMenu()
     for (index, font) in CaptionFont.available.enumerated() {
@@ -208,7 +215,7 @@ final class Pin: NSView {
   }
   @objc func selectFont(_ item: NSMenuItem) {
     let choice = CaptionFont.available[item.tag]
-    CaptionFont.preference = choice
+    AnnotationPreferences.font = choice
     editor?.draft.captionFont = choice
     applyStyle()
   }
@@ -224,8 +231,8 @@ final class Pin: NSView {
     menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
   }
   @objc func selectStyle(_ item: NSMenuItem) {
-    CaptionFont.sketch = item.tag == 0
-    editor?.draft.sketch = CaptionFont.sketch
+    AnnotationPreferences.sketch = item.tag == 0
+    editor?.draft.sketch = AnnotationPreferences.sketch
     applyStyle()
   }
   private func applyStyle() {
@@ -234,7 +241,10 @@ final class Pin: NSView {
       panel.makeKey()
       panel.makeFirstResponder(editor)
     }
-    rebuild()
+    // Keep the swatches on other open pins in sync with their next stroke.
+    for pin in hub.pins where pin.showTools && pin.bar.isVisible {
+      pin.rebuild()
+    }
   }
 
   private func rebuild() {
@@ -295,14 +305,15 @@ final class Pin: NSView {
       let textMode = mode == .text
       x = textMode ? 8 : 14
       v.styleDividers = textMode ? [215, 315] : [256, 382]
+      let selectedColor = currentColor
+      let selectedSize = textMode ? currentTextSize : AnnotationPreferences.stroke
       for (i, ink) in Ink.palette.enumerated() {
         let b = button("", ink.name, face: .swatch(ink.color), slot: textMode ? 25 : 29) { p in
-          p.colorID = i
+          AnnotationPreferences.color = i
           p.editor?.draft.color = ink.color
-          p.layoutEditor()
-          p.rebuild()
+          p.applyStyle()
         }
-        b.selected = colorID == i
+        b.selected = selectedColor == ink.color
         b.isEnabled = mode != .cover && mode != .mosaic
         b.alphaValue = b.isEnabled ? 1 : 0.38
       }
@@ -312,13 +323,16 @@ final class Pin: NSView {
           "", textMode ? ["小号", "中号", "大号"][i] : ["细", "中", "粗"][i],
           face: textMode ? .size(i) : .weight(weight), slot: textMode ? 29 : 36
         ) { p in
-          p.thickness = weight
-          p.editor?.draft.width = weight * p.sheet.size.width / p.bounds.width
-          p.editor?.draft.typeScale = Ink.typeScales[i]
-          p.layoutEditor()
-          p.rebuild()
+          if textMode {
+            AnnotationPreferences.textSize = i
+            p.editor?.draft.width = weight * p.sheet.size.width / p.bounds.width
+            p.editor?.draft.typeScale = Ink.typeScales[i]
+          } else {
+            AnnotationPreferences.stroke = i
+          }
+          p.applyStyle()
         }
-        b.selected = thickness == weight
+        b.selected = selectedSize == i
         b.isEnabled = mode != .cover
       }
       if textMode {
@@ -456,13 +470,12 @@ final class Pin: NSView {
     let mark: Mark
     if let index {
       mark = sheet.marks[index]
-      colorID = Ink.palette.firstIndex { $0.color == mark.color } ?? colorID
-      thickness = Ink.strokes[Ink.typeScales.firstIndex(of: mark.typeScale) ?? 1]
     } else {
+      let size = AnnotationPreferences.textSize
       mark = Mark(
-        tool: .text, points: [pixel], color: Ink.palette[colorID].color,
-        width: thickness * sheet.size.width / bounds.width,
-        typeScale: Ink.typeScales[Ink.strokes.firstIndex(of: thickness) ?? 1])
+        tool: .text, points: [pixel], color: currentColor,
+        width: Ink.strokes[size] * sheet.size.width / bounds.width,
+        typeScale: Ink.typeScales[size])
     }
     let field = LabelEditor(mark, index: index)
     editor = field
@@ -638,8 +651,8 @@ final class Pin: NSView {
     if let mode, !event.modifierFlags.contains(.option) {
       let p = original(event)
       var m = Mark(
-        tool: mode, points: [p], color: Ink.palette[colorID].color,
-        width: thickness * sheet.size.width / bounds.width)
+        tool: mode, points: [p], color: currentColor,
+        width: Ink.strokes[AnnotationPreferences.stroke] * sheet.size.width / bounds.width)
       switch mode {
       case .text: return
       case .number: m.text = String(sheet.marks.filter { $0.tool == .number }.count + 1)

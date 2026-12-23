@@ -118,8 +118,8 @@ struct Mark {
   var color: NSColor
   var width: CGFloat
   var text = ""
-  var captionFont: CaptionFont = .preference
-  var sketch: Bool = CaptionFont.sketch
+  var captionFont: CaptionFont = AnnotationPreferences.font
+  var sketch: Bool = AnnotationPreferences.sketch
   var typeScale: CGFloat = 6
   var rect: CGRect { box(points[0], points.last!) }
   func draw(on background: CGImage, size: CGSize) {
