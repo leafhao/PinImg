@@ -60,6 +60,8 @@ func footprint(_ label: String) {
   let app = NSApplication.shared
   checkStyles()
   app.setActivationPolicy(.accessory)
+  autoreleasepool { checkSettings() }
+  if CommandLine.arguments.contains("--settings-only") { return }
   autoreleasepool { checkAnnotationPreferences() }
   let text = "PinImg 2026\n截图与贴图测试"
   let input = textImage(text)!

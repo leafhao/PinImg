@@ -7,6 +7,7 @@ import ServiceManagement
   private var status: NSStatusItem!
   private var launcher: NSPanel?
   private var keys: Shortcuts!
+  private var settings: SettingsWindow?
   private var toastPanel: Floating?
   private var toastWork: DispatchWorkItem?
   private var recent: Snapshot?
@@ -38,6 +39,12 @@ import ServiceManagement
       edit.addItem(withTitle: title, action: NSSelectorFromString(action), keyEquivalent: key)
     }
     let main = NSMenu()
+    let application = NSMenuItem()
+    main.addItem(application)
+    application.submenu = NSMenu()
+    application.submenu?.addItem(
+      withTitle: "PinImg 设置…", action: #selector(showSettings), keyEquivalent: ","
+    ).target = self
     let item = NSMenuItem()
     main.addItem(item)
     item.submenu = edit
@@ -52,7 +59,7 @@ import ServiceManagement
   {
     // A menu-bar app may be hidden behind the notch. Never enter a modal
     // menu tracking loop while Launch Services is reopening the app.
-    showLauncher()
+    if let settings, settings.isVisible { settings.present() } else { showLauncher() }
     return true
   }
 
@@ -83,6 +90,12 @@ import ServiceManagement
     hint.textColor = .secondaryLabelColor
     hint.frame = CGRect(x: 73, y: 253, width: 245, height: 18)
     v.addSubview(hint)
+    let gear = NSButton(
+      image: symbol("gearshape", "设置与快捷键")!, target: self, action: #selector(showSettings))
+    gear.isBordered = false
+    gear.toolTip = "设置与快捷键  ⌘,"
+    gear.frame = CGRect(x: 278, y: 263, width: 30, height: 30)
+    v.addSubview(gear)
     for c in Command.allCases.prefix(6) {
       let y = 244 - 33 * c.rawValue
       let button = NSButton(title: c.name, target: self, action: #selector(quickAction(_:)))
@@ -91,7 +104,8 @@ import ServiceManagement
       button.frame = CGRect(x: 16, y: y, width: 171, height: 30)
       v.addSubview(button)
       let key = NSTextField(
-        labelWithString: keys.conflicts.contains(c) ? "已占用" : (c.binding?.display ?? "未设置"))
+        labelWithString: keys.conflicts.contains(c)
+          ? "已占用" : (keys.binding(for: c)?.display ?? "未设置"))
       key.font = .systemFont(ofSize: 14, weight: .medium)
       key.alignment = .right
       key.frame = CGRect(x: 189, y: y + 5, width: 109, height: 20)
@@ -148,19 +162,14 @@ import ServiceManagement
       _ = addItem("取消长截图", #selector(cancelScroll), "xmark.circle")
       menu.addItem(.separator())
     }
-    let icons = [
-      "viewfinder", "pin", "clipboard", "eye", "arrow.down.to.line", "text.viewfinder",
-      "arrow.uturn.backward", "cursorarrow", "display",
-    ]
-    let configs = NSMenu()
     for c in [Command.capture, .instant, .paste, .scroll, .ocr, .full, .toggle, .restore, .recover]
     {
       if c == .toggle { menu.addItem(.separator()) }
-      let binding = keys.conflicts.contains(c) ? "已占用" : c.binding?.display ?? ""
+      let binding = keys.conflicts.contains(c) ? "已占用" : keys.binding(for: c)?.display ?? ""
       let name = c == .toggle ? (hidden ? "显示全部贴图" : "隐藏全部贴图") : c.name
       let item = addItem(
         name + (binding.isEmpty ? "" : "     " + binding), #selector(menuAction(_:)),
-        icons[c.rawValue - 1], tag: c.rawValue)
+        c.icon, tag: c.rawValue)
       switch c {
       case .recover: item.isEnabled = pins.contains { $0.passthrough }
       case .toggle: item.isEnabled = !pins.isEmpty
@@ -168,21 +177,12 @@ import ServiceManagement
       case .paste: break
       default: item.isEnabled = !capturing && scroll == nil
       }
-      let config = configs.addItem(
-        withTitle: c.name + "    " + (binding.isEmpty ? "未设置" : binding),
-        action: #selector(changeKey(_:)), keyEquivalent: "")
-      config.tag = c.rawValue
-      config.target = self
     }
     menu.autoenablesItems = false
     menu.addItem(.separator())
     _ = addItem("体验示例贴图", #selector(demo), "photo")
-    let settings = addItem("自定义快捷键", nil, "keyboard")
-    settings.submenu = configs
-    addItem("保留最近关闭的贴图 60 秒", #selector(toggleRemember)).state =
-      defaults.bool(forKey: "noRestore") ? .off : .on
-    addItem("登录时启动", #selector(toggleLogin)).state =
-      SMAppService.mainApp.status == .enabled ? .on : .off
+    let settingsItem = addItem("设置与快捷键…", #selector(showSettings), "gearshape")
+    settingsItem.keyEquivalent = ","
     _ = addItem("使用说明", #selector(helpPanel), "questionmark.circle")
     menu.addItem(.separator())
     _ = addItem("退出 PinImg", #selector(quit), "power")
@@ -208,7 +208,7 @@ import ServiceManagement
   }
   @objc private func helpPanel() {
     let a = NSAlert()
-    a.messageText = "PinImg  ·  0.1.3"
+    a.messageText = "PinImg  ·  0.1.4"
     a.informativeText = """
       框选即贴  ·  松手置顶，双击缩小或恢复。
       普通截图  ·  单击窗口或拖选，回车复制，⌘T 固定。
@@ -223,8 +223,16 @@ import ServiceManagement
     NSApp.activate(ignoringOtherApps: true)
     a.runModal()
   }
-  @objc private func changeKey(_ sender: NSMenuItem) {
-    if let c = Command(rawValue: sender.tag) { keys.record(c) }
+  @objc private func showSettings() {
+    launcher?.orderOut(nil)
+    if settings == nil {
+      let window = SettingsWindow(shortcuts: keys)
+      window.onRemember = { [weak self] in self?.toggleRemember() }
+      window.onLogin = { [weak self] in self?.toggleLogin() }
+      window.onClose = { [weak self] in self?.settings = nil }
+      settings = window
+    }
+    settings?.present()
   }
   @objc private func menuAction(_ sender: NSMenuItem) {
     if let c = Command(rawValue: sender.tag) { perform(c) }

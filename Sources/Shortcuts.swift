@@ -18,20 +18,42 @@ enum Command: Int, CaseIterable {
     }
   }
   var pref: String { "shortcut.\(rawValue)" }
-  var binding: Binding? {
-    if let data = UserDefaults.standard.data(forKey: pref) {
-      return try? JSONDecoder().decode(Binding.self, from: data)
+  var icon: String {
+    switch self {
+    case .capture: return "viewfinder"
+    case .instant: return "pin"
+    case .paste: return "clipboard"
+    case .toggle: return "eye"
+    case .scroll: return "arrow.down.to.line"
+    case .ocr: return "text.viewfinder"
+    case .restore: return "arrow.uturn.backward"
+    case .recover: return "cursorarrow"
+    case .full: return "display"
     }
+  }
+  var defaultBinding: Binding? {
     guard rawValue <= 6 else { return nil }
     return Binding(
       code: UInt32([18, 19, 20, 21, 23, 22][rawValue - 1]),
       modifiers: UInt32(controlKey | optionKey), key: String(rawValue))
   }
 }
-struct Binding: Codable {
+struct Binding: Codable, Equatable {
   let code: UInt32
   let modifiers: UInt32
   let key: String
+  static func recorded(_ event: NSEvent) -> Binding? {
+    let flags = event.modifierFlags
+    var mods: UInt32 = 0
+    if flags.contains(.command) { mods |= UInt32(cmdKey) }
+    if flags.contains(.control) { mods |= UInt32(controlKey) }
+    if flags.contains(.option) { mods |= UInt32(optionKey) }
+    guard mods != 0, let key = event.characters(byApplyingModifiers: [])?.uppercased(),
+      key.count == 1, key.range(of: "^[A-Z0-9]$", options: .regularExpression) != nil
+    else { return nil }
+    if flags.contains(.shift) { mods |= UInt32(shiftKey) }
+    return Binding(code: UInt32(event.keyCode), modifiers: mods, key: key)
+  }
   var display: String {
     var s = ""
     for (flag, label) in [(controlKey, "⌃"), (optionKey, "⌥"), (shiftKey, "⇧"), (cmdKey, "⌘")]
@@ -42,8 +64,10 @@ struct Binding: Codable {
 @MainActor final class Shortcuts {
   private var handler: EventHandlerRef?
   private var tokens = [EventHotKeyRef]()
-  var conflicts = Set<Command>()
-  init() {
+  private(set) var conflicts = Set<Command>()
+  private let defaults: UserDefaults
+  init(defaults: UserDefaults = .standard) {
+    self.defaults = defaults
     var type = EventTypeSpec(
       eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
     InstallEventHandler(
@@ -61,74 +85,77 @@ struct Binding: Codable {
       }, 1, &type, nil, &handler)
     register()
   }
+  deinit {
+    if let handler { RemoveEventHandler(handler) }
+    for ref in tokens { UnregisterEventHotKey(ref) }
+  }
+  func binding(for cmd: Command) -> Binding? {
+    guard let data = defaults.data(forKey: cmd.pref) else { return cmd.defaultBinding }
+    return try? JSONDecoder().decode(Binding.self, from: data)
+  }
+
+  // Release our global hotkeys while the settings window records local key events.
   func clear() {
     for ref in tokens { UnregisterEventHotKey(ref) }
     tokens.removeAll()
-    conflicts.removeAll()
   }
   func register() {
     clear()
-    for cmd in Command.allCases {
-      guard let b = cmd.binding else { continue }
-      var ref: EventHotKeyRef?
-      let code = RegisterEventHotKey(
-        b.code, b.modifiers, EventHotKeyID(signature: 0x5049_4D47, id: UInt32(cmd.rawValue)),
-        GetApplicationEventTarget(), 0, &ref)
-      if code == noErr, let ref { tokens.append(ref) } else { conflicts.insert(cmd) }
+    installRemaining()
+  }
+  private func installRemaining(except assigned: Command? = nil) {
+    conflicts.removeAll()
+    for cmd in Command.allCases where cmd != assigned {
+      guard let b = binding(for: cmd) else { continue }
+      if !install(b, for: cmd) { conflicts.insert(cmd) }
     }
   }
-  func record(_ cmd: Command) {
+  private func install(_ b: Binding, for cmd: Command) -> Bool {
+    var ref: EventHotKeyRef?
+    let code = RegisterEventHotKey(
+      b.code, b.modifiers, EventHotKeyID(signature: 0x5049_4D47, id: UInt32(cmd.rawValue)),
+      GetApplicationEventTarget(), 0, &ref)
+    guard code == noErr, let ref else { return false }
+    tokens.append(ref)
+    return true
+  }
+
+  // Keep the new registration only after checking for duplicates and OS conflicts.
+  func assign(_ binding: Binding?, to cmd: Command) -> String? {
+    if let b = binding,
+      let owner = Command.allCases.first(where: {
+        guard $0 != cmd, let other = self.binding(for: $0) else { return false }
+        return b.code == other.code && b.modifiers == other.modifiers
+      })
+    {
+      return "\(b.display) 已用于「\(owner.name)」，请换一个组合。"
+    }
     clear()
-    let a = NSAlert()
-    a.messageText = cmd.name
-    a.informativeText = "按下新的组合键，包含 ⌃、⌥ 或 ⌘，再加一个字母或数字。"
-    let field = NSTextField(labelWithString: cmd.binding?.display ?? "未设置")
-    field.frame = CGRect(x: 0, y: 0, width: 250, height: 32)
-    field.font = .systemFont(ofSize: 21, weight: .medium)
-    a.accessoryView = field
-    a.addButton(withTitle: "保存").isEnabled = false
-    a.addButton(withTitle: "取消")
-    a.addButton(withTitle: "清除")
-    var choice: Binding?
-    let monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { e in
-      if e.keyCode == 53 || e.keyCode == 36 { return e }
-      let flags = e.modifierFlags
-      var mods: UInt32 = 0
-      if flags.contains(.command) { mods |= UInt32(cmdKey) }
-      if flags.contains(.control) { mods |= UInt32(controlKey) }
-      if flags.contains(.option) { mods |= UInt32(optionKey) }
-      guard mods != 0, let k = e.characters(byApplyingModifiers: [])?.uppercased(), k.count == 1,
-        k.range(of: "^[A-Z0-9]$", options: .regularExpression) != nil
-      else {
-        NSSound.beep()
-        return nil
-      }
-      if flags.contains(.shift) { mods |= UInt32(shiftKey) }
-      let binding = Binding(code: UInt32(e.keyCode), modifiers: mods, key: k)
-      choice = binding
-      field.stringValue = binding.display
-      a.buttons.first?.isEnabled = true
-      return nil
+    if let b = binding, !install(b, for: cmd) {
+      register()
+      return "\(b.display) 无法注册，已保留原设置。"
     }
-    NSApp.activate(ignoringOtherApps: true)
-    let result = a.runModal()
-    if let monitor { NSEvent.removeMonitor(monitor) }
-    let defaults = UserDefaults.standard
-    let old = defaults.data(forKey: cmd.pref)
-    if result == .alertFirstButtonReturn, let choice {
-      defaults.set(try? JSONEncoder().encode(choice), forKey: cmd.pref)
+    if binding == cmd.defaultBinding {
+      defaults.removeObject(forKey: cmd.pref)
+    } else if let binding {
+      defaults.set(try? JSONEncoder().encode(binding), forKey: cmd.pref)
+    } else {
+      defaults.set(Data(), forKey: cmd.pref)
     }
-    if result == .alertThirdButtonReturn { defaults.set(Data(), forKey: cmd.pref) }
-    register()
-    if result == .alertFirstButtonReturn && !conflicts.isEmpty {
-      let duplicate = Command.allCases.contains {
-        $0 != cmd && $0.binding?.display == choice?.display
-      }
-      if conflicts.contains(cmd) || duplicate {
-        defaults.set(old, forKey: cmd.pref)
+    installRemaining(except: cmd)
+    return nil
+  }
+
+  func restoreDefaults() -> String? {
+    clear()
+    for cmd in Command.allCases {
+      if let b = cmd.defaultBinding, !install(b, for: cmd) {
         register()
-        Hub.shared.toast("快捷键已被占用，已恢复原设置")
+        return "\(b.display) 无法注册，已保留所有原设置。"
       }
     }
+    for cmd in Command.allCases { defaults.removeObject(forKey: cmd.pref) }
+    conflicts.removeAll()
+    return nil
   }
 }
