@@ -47,8 +47,7 @@ struct Ink {
   static let strokes: [CGFloat] = [1.8, 3.3, 6]
 }
 
-// Only explicit palette choices update these defaults. Existing marks retain
-// their own style, including while a label is temporarily open for editing.
+// Existing marks retain their own style, including while a label is open for editing.
 enum AnnotationPreferences {
   private static let defaults = UserDefaults.standard
 
@@ -58,6 +57,12 @@ enum AnnotationPreferences {
     return value
   }
 
+  static var tool: Tool {
+    get { defaults.string(forKey: "annotation.tool").flatMap(Tool.init(rawValue:)) ?? .pen }
+    set {
+      if newValue != tool { defaults.set(newValue.rawValue, forKey: "annotation.tool") }
+    }
+  }
   static var color: Int {
     get { index("annotation.color", in: Ink.palette.indices, fallback: 0) }
     set { defaults.set(newValue, forKey: "annotation.color") }

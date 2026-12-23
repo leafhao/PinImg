@@ -208,7 +208,7 @@ import ServiceManagement
   }
   @objc private func helpPanel() {
     let a = NSAlert()
-    a.messageText = "PinImg  ·  0.1.4"
+    a.messageText = "PinImg  ·  0.1.5"
     a.informativeText = """
       框选即贴  ·  松手置顶，双击缩小或恢复。
       普通截图  ·  单击窗口或拖选，回车复制，⌘T 固定。

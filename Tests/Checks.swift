@@ -62,6 +62,9 @@ func footprint(_ label: String) {
   app.setActivationPolicy(.accessory)
   autoreleasepool { checkSettings() }
   if CommandLine.arguments.contains("--settings-only") { return }
+  let previousTool = UserDefaults.standard.object(forKey: "annotation.tool")
+  defer { UserDefaults.standard.set(previousTool, forKey: "annotation.tool") }
+  UserDefaults.standard.removeObject(forKey: "annotation.tool")
   autoreleasepool { checkAnnotationPreferences() }
   let text = "PinImg 2026\n截图与贴图测试"
   let input = textImage(text)!

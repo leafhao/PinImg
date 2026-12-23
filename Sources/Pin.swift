@@ -426,7 +426,7 @@ final class Pin: NSView {
     }
     endMode()
     showTools = true
-    mode = .pen
+    mode = AnnotationPreferences.tool
     panel.makeKey()
     panel.makeFirstResponder(self)
     reveal()
@@ -439,12 +439,14 @@ final class Pin: NSView {
     }
     finishLabel()
     mode = mode == tool ? nil : tool
+    if let mode { AnnotationPreferences.tool = mode }
     rebuild()
   }
   func activateText(hint: Bool = true) {
     if hint && mode != .text { hub.toast("点图片输入文字 · 回车确认 · ⇧ 回车换行") }
     if !showTools { edit() }
     mode = .text
+    AnnotationPreferences.tool = .text
     panel.makeKey()
     panel.makeFirstResponder(editor ?? self)
     reveal()
@@ -649,6 +651,8 @@ final class Pin: NSView {
       }
     }
     if let mode, !event.modifierFlags.contains(.option) {
+      // Another open pin may have selected a different tool since our last stroke.
+      AnnotationPreferences.tool = mode
       let p = original(event)
       var m = Mark(
         tool: mode, points: [p], color: currentColor,

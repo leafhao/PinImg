@@ -5,13 +5,14 @@ func checkSavedPreferences() {
   check(
     AnnotationPreferences.stroke == 0 && AnnotationPreferences.textSize == 2
       && AnnotationPreferences.color == 4 && !AnnotationPreferences.sketch
-      && AnnotationPreferences.font.name == CaptionFont.system.name,
-    "all five annotation preferences survive a fresh process")
+      && AnnotationPreferences.font.name == CaptionFont.system.name
+      && AnnotationPreferences.tool == .mosaic,
+    "last tool and style preferences survive a fresh process")
 }
 
 @MainActor func checkAnnotationPreferences() {
   let defaults = UserDefaults.standard
-  let keys = ["color", "stroke", "textSize", "font", "sketch"].map { "annotation." + $0 }
+  let keys = ["tool", "color", "stroke", "textSize", "font", "sketch"].map { "annotation." + $0 }
   let old = keys.map { defaults.object(forKey: $0) }
   defer {
     for (key, value) in zip(keys, old) { defaults.set(value, forKey: key) }
@@ -20,6 +21,9 @@ func checkSavedPreferences() {
   check(
     AnnotationPreferences.stroke == 1 && AnnotationPreferences.textSize == 1
       && AnnotationPreferences.color == 0, "first launch palette defaults")
+  check(AnnotationPreferences.tool == .pen, "first use starts with pen")
+  defaults.set("unknown", forKey: "annotation.tool")
+  check(AnnotationPreferences.tool == .pen, "unknown tool falls back to pen")
   defaults.set(-1, forKey: "annotation.stroke")
   defaults.set(99, forKey: "annotation.color")
   defaults.set(99, forKey: "annotation.textSize")
@@ -39,6 +43,22 @@ func checkSavedPreferences() {
     return buttons.first { $0.toolTip == name }!
   }
 
+  first.edit()
+  for tool in Tool.allCases {
+    let title = tool == .text ? "文字  T" : tool.rawValue
+    if !button(first, title).selected {
+      if tool == .text { first.activateText(hint: false) } else { button(first, title).run() }
+    }
+    button(first, "完成批注  E").run()
+    button(first, "批注  E").run()
+    check(button(first, title).selected, "reopen with " + tool.rawValue)
+  }
+  first.choose(.cover)
+  first.endMode()
+  first.edit()
+  check(button(first, "实色遮盖").selected, "deselect and exit retain last tool")
+  first.endMode()
+
   let point = CGPoint(x: 100, y: 200)
   first.activateText(hint: false)
   first.beginLabel(at: point)
@@ -46,6 +66,7 @@ func checkSavedPreferences() {
   first.finishLabel()
   first.choose(.arrow)
   second.edit()
+  check(button(second, "箭头").selected, "another pin restores arrow")
   button(second, "粗").run()
   check(button(first, "粗").selected, "thick stroke propagates to existing pin")
   button(second, "蓝色").run()
@@ -54,6 +75,7 @@ func checkSavedPreferences() {
     button(first, "细").selected && button(first, "蓝色").selected,
     "palette stays in sync across open windows")
   second.activateText(hint: false)
+  check(button(first, "箭头").selected, "existing pin keeps active tool")
   button(second, "大号").run()
   let item = NSMenuItem()
   item.tag = CaptionFont.available.count - 1
@@ -75,6 +97,8 @@ func checkSavedPreferences() {
   let next = hub.add(sheet, at: frame, temporary: true)
   defer { hub.close(next, remember: false) }
   next.edit()
+  check(button(next, "文字  T").selected, "new capture restores text without opening editor")
+  button(next, "画笔").run()
   check(
     button(next, "细").selected && button(next, "蓝色").selected,
     "new capture inherits thin blue stroke")
@@ -97,6 +121,8 @@ func checkSavedPreferences() {
     "new text uses saved font and independent size")
   next.finishLabel(false)
 
+  button(next, "马赛克").run()
+  next.endMode()
   defaults.synchronize()
   let child = Process()
   child.executableURL = URL(fileURLWithPath: CommandLine.arguments[0])
