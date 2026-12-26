@@ -2,6 +2,10 @@
 
 原生 macOS 菜单栏截图与贴图工具 · 0.1.5 试用版 · macOS 14+
 
+**[下载最新版 DMG](https://github.com/leafhao/PinImg/releases/latest/download/PinImg-Universal.dmg)** · [版本记录与校验值](https://github.com/leafhao/PinImg/releases/latest)
+
+Apple 芯片与 Intel Mac 共用同一个安装包。打开 DMG，把 PinImg 拖到「应用程序」。更新前请保存贴图并退出旧版。发布包使用临时签名，未进行 Apple 公证。如提示无法验证开发者，请核对来源和 SHA-256，再参阅 [Apple 官方说明](https://support.apple.com/zh-cn/102445)。
+
 打开 PinImg 后，单击菜单栏的图钉图标。图标被刘海遮挡时，从「应用程序」再次打开 PinImg 可显示快捷面板。点「体验示例贴图」可以先试拖动、批注和识字，不需要屏幕录制权限。
 
 ![PinImg 原生批注工具栏](Docs/toolbar.png)
@@ -65,7 +69,7 @@
 
 ## 开发与测试
 
-使用 macOS Command Line Tools 编译，不依赖第三方库。默认本地临时签名，未公证，适用于本机试用。重新编译更新后 macOS 可能要求重新授权。编译脚本只生成本地包。
+使用 macOS Command Line Tools 编译，不依赖第三方库。默认本地临时签名，未公证，适用于本机试用。重新编译更新后 macOS 可能要求重新授权。直接运行构建与打包脚本只会生成本地文件。
 
 ```sh
 ./build.sh
@@ -76,3 +80,9 @@
 
 - [测试记录](Docs/verification.md)
 - [截图和框选](Sources/Capture.swift) · [贴图窗口](Sources/Pin.swift) · [批注与图像](Sources/Graphics.swift) · [拼接](Sources/Stitch.swift) · [OCR](Sources/OCR.swift)
+
+## 打包与发布
+
+- 运行 `./Scripts/package-dmg.sh`，在 `.build/` 下生成 `PinImg-Universal.dmg` 和对应的 `.sha256` 文件。打包脚本从干净的临时目录构建，校验两个架构、签名及映像，再从挂载的应用运行本机架构的 OCR 样例。
+- 每次推送到 `main`，[GitHub Actions](https://github.com/leafhao/PinImg/actions/workflows/release.yml) 都会构建和验证安装包，成功后发布到 Releases。也可以在 Actions 里手动运行。
+- 正式更新时递增 `Resources/Info.plist` 中的版本和构建号。默认标签为 `v<版本号>`。同一版本再次推送会在标签后附加 `-build.<提交短哈希>`，保留已有版本的下载。已发布的同一提交重复运行时跳过上传。
